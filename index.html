@@ -1,0 +1,135 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SearchMate Voice</title>
+<style>
+body {
+  margin: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(to bottom, #87cefa, #e0f7ff);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+}
+h1 {
+  margin-top: 40px;
+  color: #003366;
+  text-shadow: 1px 1px 3px rgba(0,0,0,0.2);
+}
+#search-container {
+  width: 90%;
+  max-width: 600px;
+  display: flex;
+  align-items: center;
+  margin: 20px 0;
+}
+input[type="text"] {
+  flex: 1;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+  font-size: 16px;
+}
+button {
+  margin-left: 10px;
+  padding: 12px;
+  font-size: 16px;
+  background: #003366;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+button:hover { background: #0055aa; }
+#results {
+  width: 90%;
+  max-width: 800px;
+  background: white;
+  margin: 20px;
+  padding: 22px;
+  border-radius: 15px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  overflow-wrap: break-word;
+}
+footer {
+  margin-top: auto;
+  margin-bottom: 18px;
+  font-size: 14px;
+  color: #333;
+  text-align: center;
+}
+</style>
+</head>
+<body>
+
+<h1>SearchMate Voice</h1>
+
+<div id="search-container">
+  <input type="text" id="topicInput" placeholder="Say a topic..." readonly>
+  <button onclick="startVoice()">🎤</button>
+</div>
+
+<div id="results">
+  Your result will appear here...
+</div>
+
+<footer>
+  Created by Chetan Ugale
+</footer>
+
+<script>
+// Voice recognition
+function startVoice() {
+  const inputBox = document.getElementById('topicInput');
+  if(!('webkitSpeechRecognition' in window)) {
+    alert("Your browser does not support voice recognition!");
+    return;
+  }
+  const recognition = new webkitSpeechRecognition();
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.start();
+
+  recognition.onresult = function(event) {
+    const voiceText = event.results[0][0].transcript;
+    inputBox.value = voiceText;
+    fetchWiki(voiceText); // auto search
+  };
+  recognition.onerror = function(event) {
+    alert("Voice recognition error: " + event.error);
+  }
+}
+
+// Wikipedia fetch using AllOrigins proxy (works on mobile)
+async function fetchWiki(topic) {
+  const resultsDiv = document.getElementById('results');
+  if(!topic) return;
+  resultsDiv.innerHTML = "<p>Loading...</p>";
+
+  try {
+    const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic)}`;
+    const proxy = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
+    const response = await fetch(proxy);
+    const dataWrapped = await response.json();
+    const data = JSON.parse(dataWrapped.contents);
+
+    if(data.extract) {
+      let words = data.extract.split(" ").slice(0,500).join(" ");
+      resultsDiv.innerHTML = `<h2>${data.title || topic}</h2><p>${words}...</p>`;
+    } else {
+      resultsDiv.innerHTML = `<p style="color:red;">No info found for "${topic}". Try another topic.</p>`;
+    }
+  } catch(err) {
+    resultsDiv.innerHTML = `<p style="color:red;">Could not fetch info. Check internet.</p>`;
+    console.error(err);
+  }
+}
+</script>
+
+</body>
+</html>
